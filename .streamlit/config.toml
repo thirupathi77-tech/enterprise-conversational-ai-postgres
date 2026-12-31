@@ -1,0 +1,17 @@
+[client]
+toolbarMode = "developer"
+[theme]
+primaryColor = "#14508c"
+font = "sans serif"
+[theme.light]
+backgroundColor = "#f6f8fb"
+secondaryBackgroundColor = "#eaf0f7"
+textColor = "#10233b"
+[theme.dark]
+backgroundColor = "#0b1626"
+secondaryBackgroundColor = "#12263f"
+textColor = "#eef5fc"
+[server]
+headless = true
+[browser]
+gatherUsageStats = false
