@@ -31,6 +31,7 @@ def ready(request: Request) -> dict:
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
+    session_id: str = Field(default="", max_length=64)
 
 
 @router.post("/ask")
@@ -38,7 +39,7 @@ def ask(payload: AskRequest) -> dict:
     # Import here so /health works even before DB/LLM env is configured.
     from app.agent.service import ask as run_ask
     try:
-        return run_ask(payload.question)
+        return run_ask(payload.question, payload.session_id)
     except Exception as exc:  # never leak a bare 500 to the UI
         logging.getLogger(__name__).exception("ask failed")
         return {"status": "blocked", "answer": f"Could not answer: {type(exc).__name__}: {exc}",

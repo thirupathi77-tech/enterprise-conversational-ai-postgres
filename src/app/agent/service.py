@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -12,6 +13,27 @@ from app.db.engine import execute_readonly, make_engine
 from app.llm.ollama_client import OllamaClient
 
 ROOT = Path(__file__).resolve().parents[3]
+_SESSIONS: dict[str, dict] = {}
+_FOLLOWUP = re.compile(r"^(only|just|now|and|what about|break|split|group|filter|same|those|that|it\b)", re.I)
+
+def expand_followup(question, session_id):
+    prev = _SESSIONS.get(session_id) if session_id else None
+    if not prev or not _FOLLOWUP.search(question.strip()):
+        return question
+    return (f"Previous question: {prev['question']}\nPrevious SQL: {prev['sql']}\n"
+            f"Follow-up: {question}\nGenerate one complete SQL query that applies "
+            f"the follow-up change to the previous query, keeping its filters unless changed.")
+
+def catalog_answer(question, catalog):
+    q = question.lower(); tables = catalog.get("tables", [])
+    names = [f"{x['schema']}.{x['name']}" for x in tables]
+    base = {"status": "ok", "generated_sql": "", "validated_sql": "",
+            "tables_used": names, "clarification_needed": "", "truncated": False}
+    if re.search(r"how many (tables|schemas)|number of (tables|schemas)|list.*(tables|schemas)|what tables|which tables", q):
+        schemas = sorted({x["schema"] for x in tables})
+        rows = [{"schema": x["schema"], "table": x["name"], "columns": len(x["columns"])} for x in tables]
+        return {**base, "rows": rows, "answer": f"{len(tables)} approved tables in {len(schemas)} schema(s) ({', '.join(schemas)}): {', '.join(names)}"}
+    return None
 
 
 def load_dotenv_file() -> None:
@@ -40,7 +62,7 @@ def load_catalog() -> dict:
     return catalog
 
 
-def ask(question: str) -> dict:
+def ask(question: str, session_id: str = "") -> dict:
     load_dotenv_file()
     max_rows = int(os.getenv("MAX_RESULT_ROWS", "500"))
     engine = make_engine(os.environ["SOURCE_DATABASE_URL"])
@@ -60,7 +82,13 @@ def ask(question: str) -> dict:
             max_rows=max_rows),
         max_rows=max_rows,
     )
-    state = run_agent(deps, question)
-    return {k: state.get(k) for k in
-            ("status", "answer", "rows", "generated_sql", "validated_sql",
-             "tables_used", "clarification_needed", "truncated")}
+    meta = catalog_answer(question, deps.catalog)
+    if meta:
+        return meta
+    state = run_agent(deps, expand_followup(question, session_id))
+    result = {k: state.get(k) for k in
+              ("status", "answer", "rows", "generated_sql", "validated_sql",
+               "tables_used", "clarification_needed", "truncated")}
+    if session_id and result.get("status") == "ok" and result.get("validated_sql"):
+        _SESSIONS[session_id] = {"question": question, "sql": result["validated_sql"]}
+    return result

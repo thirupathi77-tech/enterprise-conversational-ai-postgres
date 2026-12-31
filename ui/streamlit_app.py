@@ -1,10 +1,20 @@
 """Enterprise-style Streamlit UI. Talks only to FastAPI, never DB/Ollama."""
 from __future__ import annotations
-import csv, io, os, signal, time
+import csv, io, os, signal, time, uuid
 import httpx
 import streamlit as st
 
 API = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
+
+def format_sql(sql: str) -> str:
+    """Pretty multi-line SQL for display; executed SQL is unchanged."""
+    if not sql:
+        return "-"
+    try:
+        import sqlglot
+        return sqlglot.transpile(sql, read="postgres", write="postgres", pretty=True)[0]
+    except Exception:
+        return sql
 EXAMPLES = [
     "How many delinquent accounts?",
     "Total current balance by account status",
@@ -29,6 +39,8 @@ div[data-testid="stMetric"]{background:rgba(127,127,127,.08);border:1px solid rg
 
 if "history" not in st.session_state:
     st.session_state.history = []
+if "session_id" not in st.session_state:
+    st.session_state.session_id = uuid.uuid4().hex
 if "pending" not in st.session_state:
     st.session_state.pending = ""
 
@@ -51,9 +63,16 @@ with st.sidebar:
     for ex in EXAMPLES:
         if st.button(ex, use_container_width=True):
             st.session_state.pending = ex
+    if st.session_state.history:
+        st.divider()
+        st.subheader("Recent questions")
+        for idx, item in enumerate(reversed(st.session_state.history[-10:])):
+            if st.button(item["question"], key=f"recent-{idx}", use_container_width=True):
+                st.session_state.pending = item["question"]
     st.divider()
     if st.button("Clear conversation", use_container_width=True):
         st.session_state.history = []
+        st.session_state.session_id = uuid.uuid4().hex
         st.rerun()
     if st.button("⏻ Shutdown app", use_container_width=True):
         try:
@@ -88,7 +107,7 @@ def render_result(item: dict, idx: int = 0) -> None:
         st.caption("Results truncated at the row limit.")
     with st.expander("Query details — validated SQL and tables"):
         st.caption("Tables: " + (", ".join(r.get("tables_used") or []) or "-"))
-        st.code(r.get("validated_sql") or r.get("generated_sql") or "-", language="sql")
+        st.code(format_sql(r.get("validated_sql") or r.get("generated_sql") or ""), language="sql")
 
 for idx, item in enumerate(st.session_state.history):
     with st.chat_message("user"):
@@ -105,7 +124,7 @@ if question:
         start = time.time()
         with st.spinner("Generating and validating SQL..."):
             try:
-                resp = httpx.post(f"{API}/ask", json={"question": question}, timeout=180)
+                resp = httpx.post(f"{API}/ask", json={"question": question, "session_id": st.session_state.session_id}, timeout=180)
                 resp.raise_for_status()
                 result = resp.json()
             except Exception as exc:
