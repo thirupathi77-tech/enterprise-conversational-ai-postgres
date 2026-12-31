@@ -70,6 +70,15 @@ class OllamaClient:
         return content
 
 
+    def embed(self, text_input: str) -> list[float]:
+        try:
+            with self._client() as client:
+                r=client.post("/api/embed",json={"model":self.model,"input":text_input,"keep_alive":self.keep_alive}); r.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise LLMError(f"Ollama embed failed for model {self.model}: {exc}") from exc
+        v=(r.json().get("embeddings") or [[]])[0]
+        if len(v)!=768: raise LLMError(f"Expected 768-dim embedding, got {len(v)}")
+        return v
     def chat_json(self, system: str, user: str, schema: dict) -> dict:
         """Structured output: forces JSON matching schema (stops rambling)."""
         raw = self.chat(system, user, temperature=0.0, json_schema=schema)

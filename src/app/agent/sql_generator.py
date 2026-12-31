@@ -14,6 +14,18 @@ from pathlib import Path
 import yaml
 
 from app.catalog.selector import select_tables
+def vector_catalog(question,catalog):
+    import os
+    if len(catalog.get("tables",[]))<=8 or os.getenv("VECTOR_RETRIEVAL","1") in {"0","false"}: return None
+    try:
+        from app.agent.service import load_dotenv_file
+        from app.catalog.vector import search_tables
+        from app.db.engine import make_engine
+        from app.llm.ollama_client import OllamaClient
+        load_dotenv_file()
+        client=OllamaClient(base_url=os.getenv("OLLAMA_BASE_URL","http://127.0.0.1:11434"),model=os.getenv("EMBED_MODEL","nomic-embed-text"),keep_alive=os.getenv("LLM_KEEP_ALIVE","30s"))
+        return search_tables(make_engine(os.environ["APP_DATABASE_URL"]),client.embed,question,catalog)
+    except Exception: return None
 
 SQL_SCHEMA = {
     "type": "object",
@@ -64,7 +76,7 @@ def glossary_text(path: Path) -> str:
 
 
 def build_user_prompt(question: str, catalog: dict, glossary_path: Path) -> str:
-    return (f"Tables:\n{compact_catalog(select_tables(question, catalog))}\n\n"
+    return (f"Tables:\n{compact_catalog(vector_catalog(question, catalog) or select_tables(question, catalog))}\n\n"
             f"Business definitions:\n{glossary_text(glossary_path)}\n\n"
             f"Question: {question}")
 
