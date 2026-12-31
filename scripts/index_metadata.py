@@ -1,6 +1,6 @@
 import os,sys
 sys.path.insert(0,"src"); sys.path.insert(0,"scripts")
-from _env import load_env; load_env()
+from _env import load_dotenv; load_dotenv()
 from app.agent.service import load_catalog,ROOT
 from app.catalog.vector import index_metadata
 from app.db.engine import make_engine

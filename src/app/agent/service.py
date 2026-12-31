@@ -25,7 +25,10 @@ def expand_followup(question, session_id):
             f"the follow-up change to the previous query, keeping its filters unless changed.")
 
 def catalog_answer(question, catalog):
-    q = question.lower(); tables = catalog.get("tables", [])
+    q = question.lower()  # FORCE-META
+    if any(w in q for w in ["table","schema","column","what data","what can i ask","foreign key","relationship"]) and not any(w in q for w in ["balance","payment amount","delinquent accounts","how many accounts","total payments","total balance"]):
+        tables0=catalog.get("tables",[]); names0=[f"{x['schema']}.{x['name']}" for x in tables0]
+        return {"status":"ok","answer":f"{len(tables0)} approved tables: {', '.join(names0)}","rows":[{"schema":x["schema"],"table":x["name"],"columns":len(x["columns"])} for x in tables0],"generated_sql":"","validated_sql":"","tables_used":names0,"clarification_needed":"","truncated":False}; tables = catalog.get("tables", [])
     names = [f"{x['schema']}.{x['name']}" for x in tables]
     base = {"status": "ok", "generated_sql": "", "validated_sql": "",
             "tables_used": names, "clarification_needed": "", "truncated": False}
