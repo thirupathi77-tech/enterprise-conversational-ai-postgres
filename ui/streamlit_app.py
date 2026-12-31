@@ -61,6 +61,39 @@ div[data-testid="stAppDeployButton"] button,div[data-testid="stAppDeployButton"]
 span[data-testid="stMainMenu"]{background:#14508c!important;border:1px solid #7db8e8!important;border-radius:999px!important;padding:3px 6px!important;box-shadow:0 4px 14px rgba(20,80,140,.35)!important}
 span[data-testid="stMainMenu"] *{color:#fff!important;fill:#fff!important}
 div[data-testid="stChatInput"]{margin-bottom:18px!important}
+div[data-testid="stChatMessage"] p,div[data-testid="stChatMessage"] li{color:#10233b!important}
+div[data-testid="stMetricLabel"] p,div[data-testid="stMetricLabel"]{color:#425b76!important;font-weight:600!important}
+div[data-testid="stMetricValue"]{color:#0b2a4a!important}
+div[data-testid="stExpander"] summary,div[data-testid="stExpander"] summary p{color:#14508c!important;font-weight:600!important}
+/* FINAL-CONTRAST */
+div[data-testid="stChatMessage"]{background:#fff!important;color:#10233b!important}
+div[data-testid="stChatMessage"] p,div[data-testid="stChatMessage"] li,div[data-testid="stChatMessage"] span{color:#10233b!important}
+div[data-testid="stChatMessage"] div[data-testid="stAlert"],div[data-testid="stChatMessage"] div[data-testid="stAlert"]>div{background:#eaf2fb!important;border:1px solid #9dbfdd!important}
+div[data-testid="stChatMessage"] div[data-testid="stAlert"] p,div[data-testid="stChatMessage"] div[data-testid="stAlert"] span{color:#0b2a4a!important}
+div[data-testid="stMetric"]{background:#fff!important}
+div[data-testid="stMetricLabel"] p{color:#425b76!important;font-weight:600!important}
+div[data-testid="stMetricValue"],div[data-testid="stMetricValue"] div{color:#0b2a4a!important}
+div[data-testid="stExpander"] summary,div[data-testid="stExpander"] summary p,div[data-testid="stExpander"] summary span{color:#14508c!important;font-weight:600!important}
+section[data-testid="stSidebar"] .api-online,section[data-testid="stSidebar"] .api-online p{background:#e8f5ee!important;color:#14532d!important}
+div[data-testid="stDataFrame"]{background:#fff!important}
+/* FINAL-CONTRAST-2 */
+div[data-testid="stCode"],div[data-testid="stCode"] pre,div[data-testid="stCode"] code{background:#0b1f33!important;color:#e6f0fa!important}
+div[data-testid="stDownloadButton"] button{background:#14508c!important;color:#fff!important;border:none!important;font-weight:700!important}
+div[data-testid="stDownloadButton"] button p,div[data-testid="stDownloadButton"] button span{color:#fff!important}
+div[data-testid="stExpander"] details{background:#f2f7fc!important;border:1px solid #c9d9ea!important;border-radius:12px!important}
+div[data-testid="stExpander"] summary{background:#eaf2fb!important;color:#0b2a4a!important}
+div[data-testid="stExpander"] summary p,div[data-testid="stExpander"] summary span{color:#0b2a4a!important}
+div[data-testid="stCode"] .token.keyword{color:#7dd3fc!important;font-weight:700!important}
+div[data-testid="stCode"] .token.string{color:#86efac!important}
+div[data-testid="stCode"] .token.number{color:#fdba74!important}
+div[data-testid="stCode"] .token.function{color:#f0abfc!important}
+div[data-testid="stCode"] .token.operator,div[data-testid="stCode"] .token.punctuation{color:#cbd5e1!important}
+/* FINAL-SQL */
+div[data-testid="stChatMessage"] div[data-testid="stCode"] span,div[data-testid="stCode"] code span{color:#e6f0fa!important}
+div[data-testid="stCode"] .token.keyword{color:#7dd3fc!important;font-weight:700!important}
+div[data-testid="stCode"] .token.string{color:#86efac!important}
+div[data-testid="stCode"] .token.number{color:#fdba74!important}
+div[data-testid="stCode"] .token.function{color:#f0abfc!important}
 </style>
 <div class="hero"><h1>🏦 Enterprise Data Assistant</h1>
 <p>Ask questions in plain English. Answers come from approved PostgreSQL data through validated, read-only SQL.</p>
@@ -160,7 +193,7 @@ if question:
                 resp.raise_for_status()
                 result = resp.json()
             except Exception as exc:
-                result = {"status": "blocked", "answer": f"API error: {exc}", "rows": [],
+                result = {"status": "blocked", "answer": "Sorry, something went wrong. Please try again or ask a collections question.", "rows": [],
                           "tables_used": [], "validated_sql": "", "generated_sql": ""}
         item = {"question": question, "result": result, "seconds": time.time() - start}
         render_result(item, len(st.session_state.history))

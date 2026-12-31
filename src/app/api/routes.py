@@ -30,7 +30,7 @@ def ready(request: Request) -> dict:
 
 
 class AskRequest(BaseModel):
-    question: str = Field(min_length=3, max_length=500)
+    question: str = Field(min_length=1, max_length=500)
     session_id: str = Field(default="", max_length=64)
 
 

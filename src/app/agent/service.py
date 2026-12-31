@@ -63,6 +63,8 @@ def load_catalog() -> dict:
 
 
 def ask(question: str, session_id: str = "") -> dict:
+    if question.strip().lower().strip("!.? ") in {"hi","hello","hey","hellow","good morning","good afternoon","good evening"}:  # GREETING
+        return {"status":"ok","answer":"Hello! Ask me about accounts, customers, or payments. Example: How many delinquent accounts?","rows":[],"generated_sql":"","validated_sql":"","tables_used":[],"clarification_needed":"","truncated":False}
     load_dotenv_file()
     max_rows = int(os.getenv("MAX_RESULT_ROWS", "500"))
     engine = make_engine(os.environ["SOURCE_DATABASE_URL"])
