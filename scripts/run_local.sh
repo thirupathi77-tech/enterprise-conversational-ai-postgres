@@ -4,6 +4,16 @@
 set -e
 cd "$(dirname "$0")/.."
 source .venv/bin/activate
+# Start Ollama if not running (local LLM server on 11434)
+if ! curl -s http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
+  if command -v ollama >/dev/null 2>&1; then
+    echo "Starting Ollama..."
+    ollama serve >/tmp/ollama.log 2>&1 &
+    sleep 3
+  else
+    echo "WARNING: Ollama not found. Install from ollama.com, then: ollama pull qwen3:4b"
+  fi
+fi
 # Clear stale local servers from earlier manual starts
 for port in 8000 8501; do
   pids=$(lsof -ti:$port 2>/dev/null || true)
