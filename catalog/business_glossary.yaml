@@ -1,0 +1,33 @@
+# Business definitions the LLM must use. Edit with business owners.
+# This is the semantic layer: unclear definitions = wrong SQL.
+terms:
+  delinquent_account:
+    definition: "Account with account_status = 'delinquent'"
+    table: collections.accounts
+  charged_off_account:
+    definition: "Account with account_status = 'charged_off'"
+    table: collections.accounts
+  current_balance:
+    definition: "collections.accounts.current_balance, in USD"
+    table: collections.accounts
+  days_past_due:
+    definition: "collections.accounts.days_past_due; 0 means not past due"
+    table: collections.accounts
+  payment:
+    definition: "One row in collections.payments; amount in USD; payment_date is the payment date"
+    table: collections.payments
+
+joins:
+  - "collections.accounts.customer_id = collections.customers.customer_id"
+  - "collections.payments.account_id = collections.accounts.account_id"
+
+example_questions:
+  - question: "How many delinquent accounts by state?"
+    sql: >
+      SELECT c.state_code, COUNT(*) AS accounts
+      FROM collections.accounts a
+      JOIN collections.customers c ON c.customer_id = a.customer_id
+      WHERE a.account_status = 'delinquent'
+      GROUP BY c.state_code
+      ORDER BY c.state_code
+      LIMIT 500

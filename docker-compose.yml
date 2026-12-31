@@ -1,0 +1,62 @@
+services:
+  source-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: banking_synthetic
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: change-me-local-only
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - source-db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d banking_synthetic"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app-db:
+    # pgvector-ready application DB. Embeddings/RAG arrive in Phase 10.
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: agent_app
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: change-me-local-only
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - app-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_user -d agent_app"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+
+  api:
+    build: .
+    environment:
+      APP_ENV: local
+      SOURCE_DATABASE_URL: postgresql+psycopg://app_readonly:change-me-local-only@source-db:5432/banking_synthetic
+      APP_DATABASE_URL: postgresql+psycopg://app_user:change-me-local-only@app-db:5432/agent_app
+      OLLAMA_BASE_URL: http://ollama:11434
+      LLM_MODEL: qwen2.5-coder:7b
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      source-db:
+        condition: service_healthy
+      app-db:
+        condition: service_healthy
+
+volumes:
+  source-db-data:
+  app-db-data:
+  ollama-data:

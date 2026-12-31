@@ -1,0 +1,66 @@
+"""Wire settings/env into AgentDeps (catalog auto-discovery included)."""
+from __future__ import annotations
+
+import json
+import os
+import time
+from pathlib import Path
+
+from app.agent.graph import AgentDeps, run_agent
+from app.catalog.discovery import discover_catalog
+from app.db.engine import execute_readonly, make_engine
+from app.llm.ollama_client import OllamaClient
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def load_dotenv_file() -> None:
+    """Load project .env without overriding real environment variables."""
+    env_path = ROOT / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def load_catalog() -> dict:
+    load_dotenv_file()
+    path = ROOT / "catalog" / "schema_catalog.json"
+    ttl_hours = float(os.getenv("CATALOG_TTL_HOURS", "24"))
+    if path.exists() and (time.time() - path.stat().st_mtime) < ttl_hours * 3600:
+        return json.loads(path.read_text(encoding="utf-8"))
+    schemas = tuple(s.strip() for s in os.getenv("APPROVED_SCHEMAS", "collections").split(",") if s.strip())
+    catalog = discover_catalog(make_engine(os.environ["SOURCE_DATABASE_URL"]), schemas)
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(catalog, indent=2), encoding="utf-8")
+    return catalog
+
+
+def ask(question: str) -> dict:
+    load_dotenv_file()
+    max_rows = int(os.getenv("MAX_RESULT_ROWS", "500"))
+    engine = make_engine(os.environ["SOURCE_DATABASE_URL"])
+    deps = AgentDeps(
+        client=OllamaClient(
+            base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
+            model=os.getenv("LLM_MODEL", "qwen3:4b"),
+            num_ctx=int(os.getenv("LLM_NUM_CTX", "2048")),
+            num_predict=int(os.getenv("LLM_NUM_PREDICT", "384")),
+            keep_alive=os.getenv("LLM_KEEP_ALIVE", "30s"),
+        ),
+        catalog=load_catalog(),
+        glossary_path=ROOT / "catalog" / "business_glossary.yaml",
+        execute=lambda sql: execute_readonly(
+            engine, sql,
+            timeout_seconds=int(os.getenv("QUERY_TIMEOUT_SECONDS", "20")),
+            max_rows=max_rows),
+        max_rows=max_rows,
+    )
+    state = run_agent(deps, question)
+    return {k: state.get(k) for k in
+            ("status", "answer", "rows", "generated_sql", "validated_sql",
+             "tables_used", "clarification_needed", "truncated")}
