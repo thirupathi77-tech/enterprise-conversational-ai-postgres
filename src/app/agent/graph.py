@@ -90,7 +90,8 @@ def build_graph(deps: AgentDeps):
             result = deps.execute(state["validated_sql"])
         except Exception as exc:
             return {"rows": [], "truncated": False,
-                    "validation_error": f"Execution failed: {type(exc).__name__}: {exc}"}
+                    "repair_attempts": state.get("repair_attempts", 0) + 1,
+                    "validation_error": f"Execution failed, fix SQL (check GROUP BY and aliases): {type(exc).__name__}: {exc}"}
         rows = [{k: _clean(v) for k, v in row.items()} for row in result.rows]
         return {"rows": rows, "truncated": result.truncated}
 
@@ -122,7 +123,9 @@ def build_graph(deps: AgentDeps):
     graph.add_conditional_edges("generate", after_generate, {"validate": "validate", "finish": "finish"})
     graph.add_conditional_edges("validate", after_validate,
                                 {"execute": "execute", "generate": "generate", "finish": "finish"})
-    graph.add_edge("execute", "finish")
+    def after_execute(state):
+        return "generate" if state.get("validation_error") and state.get("repair_attempts",0) <= deps.max_repairs else "finish"
+    graph.add_conditional_edges("execute", after_execute, {"generate":"generate","finish":"finish"})
     graph.add_edge("finish", END)
     return graph.compile()
 

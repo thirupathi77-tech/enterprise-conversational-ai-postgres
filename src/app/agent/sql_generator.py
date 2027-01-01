@@ -46,6 +46,10 @@ Rules:
 - Use the business definitions exactly (e.g. delinquent = account_status = 'delinquent').
 - Always end with LIMIT 500 unless it is a single aggregate row.
 - Keep SQL compact: short aliases, no unnecessary joins.
+- Exact values: account_status in ('current','delinquent','charged_off'); product_type in ('credit_card','loan'); customer_segment in ('retail','small_business'); channel in ('online','mobile','phone'); state_code is 2-letter code (Illinois=IL, Texas=TX).
+- 'current accounts' means account_status='current'. Channel filters use payments.channel, never product_type. Segment filters use customers.customer_segment.
+- If SELECT has aggregate plus non-aggregate columns, GROUP BY every non-aggregate column. 'by X' always means GROUP BY X.
+- Count questions return COUNT(*); list questions return identifying columns; never join unless needed.
 - If the question cannot be answered from the listed tables, set sql to ""
   and put a short question in clarification_needed. Otherwise clarification_needed = "".
 """
@@ -92,7 +96,7 @@ def generate_sql(client, question: str, catalog: dict, glossary_path: Path, feed
             SYSTEM, prompt + "\n\nPrevious output was invalid or truncated JSON. "
             "Return complete valid JSON only, with compact SQL and short aliases.",
             SQL_SCHEMA)
-    sql = (result.get("sql") or "").strip().removeprefix("```sql").removeprefix("```").removesuffix("```").strip().rstrip(";")
+    sql = (result.get("sql") or "").strip().removeprefix("```sql").removeprefix("```").removesuffix("```").strip().rstrip(";").replace("delin:quent","delinquent").replace("delin:delinquent","delinquent")
     clarification = (result.get("clarification_needed") or "").strip()
     if clarification:
         return GeneratedSQL("", [], clarification)

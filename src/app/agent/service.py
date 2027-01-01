@@ -59,7 +59,7 @@ def catalog_answer(question: str, catalog: dict) -> dict | None:
     schemas = sorted({t["schema"] for t in tables})
     base = {"status": "ok", "generated_sql": "", "validated_sql": "",
             "tables_used": names, "clarification_needed": "", "truncated": False}
-    if re.search(r"(how many|total|count of|number of) (tables|schemas)|tables in|list.*(tables|schemas)|what tables|which tables|what data|available data|what can (i|you) ask", q):
+    if re.search(r"schemas? (are )?approved|approved schemas?|(how many|total|count of|number of) (tables|schemas)|tables in|list.*(tables|schemas)|what tables|which tables|what data|available data|what can (i|you) ask", q):
         rows = [{"schema": t["schema"], "table": t["name"], "columns": len(t["columns"])} for t in tables]
         return {**base, "rows": rows, "answer": f"{len(tables)} approved tables in {len(schemas)} schema(s) ({', '.join(schemas)}): {', '.join(names)}"}
     if re.search(r"columns? (in|of)|describe|schema of", q):
@@ -83,7 +83,7 @@ def catalog_answer(question: str, catalog: dict) -> dict | None:
 
 
 def ask(question: str, session_id: str = "") -> dict:
-    if question.strip().lower().strip("!.? ") in {"hi","hello","hey","hellow","good morning","good afternoon","good evening"}:
+    if question.strip().lower().strip("!.? ").split()[0] in {"hi","hello","hey","hellow"} or question.strip().lower().startswith(("good morning","good afternoon","good evening")):
         return {"status":"ok","answer":"Hello! Ask me about accounts, customers, or payments. Example: How many delinquent accounts?","rows":[],"generated_sql":"","validated_sql":"","tables_used":[],"clarification_needed":"","truncated":False}
     load_dotenv_file()
     max_rows = int(os.getenv("MAX_RESULT_ROWS", "500"))
@@ -105,7 +105,7 @@ def ask(question: str, session_id: str = "") -> dict:
         max_rows=max_rows,
     )
     q=question.lower()
-    if re.search(r"\b(bad|best|worst|good|important)\b",q) and not re.search(r"balance|payment|delinquent|charged|past due|status|amount|\\bcount\\b",q):
+    if re.search(r"\b(bad|best|worst|good|important|risky|problem|performer)\b",q) and not re.search(r"balance|delinquent|charged|past due|status|amount|\\bcount\\b",q):
         msg="Please clarify the measure: balance, payments, delinquency, charged-off status, or days past due?"
         return {"status":"clarification_needed","answer":msg,"rows":[],"generated_sql":"","validated_sql":"","tables_used":[],"clarification_needed":msg,"truncated":False}
     meta = catalog_answer(question, deps.catalog)
