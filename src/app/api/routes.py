@@ -35,11 +35,15 @@ class AskRequest(BaseModel):
 
 
 @router.post("/ask")
-def ask(payload: AskRequest) -> dict:
+def ask(payload: AskRequest, request: Request) -> dict:
+    user_id = request.headers.get("x-user-id", "")
+    if os.getenv("APP_ENV") == "org" and not user_id:
+        raise HTTPException(status_code=401, detail="SSO login required")
+    user_id = user_id or "local-user"
     # Import here so /health works even before DB/LLM env is configured.
     from app.agent.service import ask as run_ask
     try:
-        return run_ask(payload.question, payload.session_id)
+        return run_ask(payload.question, payload.session_id, user_id=user_id)
     except Exception as exc:  # never leak a bare 500 to the UI
         logging.getLogger(__name__).exception("ask failed")
         return {"status": "blocked", "answer": f"Could not answer: {type(exc).__name__}: {exc}",
