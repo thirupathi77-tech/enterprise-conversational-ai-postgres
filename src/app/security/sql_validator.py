@@ -95,7 +95,9 @@ def validate_sql(sql: str, catalog: dict, *, max_rows: int = 500) -> ValidatedSQ
         qualifier = (col.table or "").lower()
         if qualifier:
             table_key = alias_to_table.get(qualifier)
-            if table_key and col_name not in columns_by_table[table_key]:
+            if not table_key:
+                raise SQLValidationError(f"Unknown table alias: {qualifier} (join that table first; payments alias p needs LEFT JOIN collections.payments AS p ON p.account_id = a.account_id, pre-aggregate payments to avoid balance fan-out)")
+            if col_name not in columns_by_table[table_key]:
                 raise SQLValidationError(f"Column not in catalog: {qualifier}.{col_name}")
         elif col_name not in allowed_unqualified:
             raise SQLValidationError(f"Column not in catalog: {col_name}")

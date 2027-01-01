@@ -140,8 +140,9 @@ def render_result(item: dict, idx: int = 0) -> None:
         buf = io.StringIO()
         writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
         writer.writeheader(); writer.writerows(rows)
-        st.download_button("⬇ Download results (CSV)", buf.getvalue(),
-                           file_name="query-results.csv", mime="text/csv", key=f"csv-{idx}")
+        import base64
+        b64 = base64.b64encode(buf.getvalue().encode()).decode()
+        st.markdown(f'<a href="data:text/csv;base64,{b64}" download="query-results-{idx}.csv">⬇ Download results (CSV)</a>', unsafe_allow_html=True)
     if r.get("truncated"):
         st.caption("Results truncated at the row limit.")
     with st.expander("Query details — validated SQL and tables"):

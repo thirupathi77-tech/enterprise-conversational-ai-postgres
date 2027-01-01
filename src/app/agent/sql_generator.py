@@ -46,6 +46,10 @@ Rules:
 - Use the business definitions exactly (e.g. delinquent = account_status = 'delinquent').
 - Always end with LIMIT 500 unless it is a single aggregate row.
 - Keep SQL compact: short aliases, no unnecessary joins.
+- Column ownership: state_code/customer_segment only on customers; account_status/product_type/current_balance/days_past_due only on accounts; amount/channel/payment_date only on payments. Never invent a.state_code.
+- If question mentions multiple statuses, use account_status IN (...), never only one.
+- Total payments requires JOIN payments ON payments.account_id=accounts.account_id; use COUNT(DISTINCT accounts.account_id) for account count to avoid payment fan-out.
+- Never explain SQL in clarification_needed; return SQL when tables/columns exist.
 - Exact values: account_status in ('current','delinquent','charged_off'); product_type in ('credit_card','loan'); customer_segment in ('retail','small_business'); channel in ('online','mobile','phone'); state_code is 2-letter code (Illinois=IL, Texas=TX).
 - 'current accounts' means account_status='current'. Channel filters use payments.channel, never product_type. Segment filters use customers.customer_segment.
 - If SELECT has aggregate plus non-aggregate columns, GROUP BY every non-aggregate column. 'by X' always means GROUP BY X.
@@ -53,6 +57,17 @@ Rules:
 - If the question cannot be answered from the listed tables, set sql to ""
   and put a short question in clarification_needed. Otherwise clarification_needed = "".
 """
+
+def normalize_sql(sql: str) -> str:
+    import re
+    sql=sql.strip().removeprefix("```sql").removeprefix("```").removesuffix("```").strip().rstrip(";")
+    sql=sql.replace("delin:quent","delinquent").replace("delin:delinquent","delinquent")
+    sql=re.sub(r"\.customer(?![_a-z])",".customer_id",sql)
+    sql=re.sub(r"\.customer_id\.customer_id",".customer_id",sql)
+    sql=re.sub(r"\.state(?![_a-z])",".state_code",sql)
+    sql=re.sub(r"(days_past)(?::|_due\s*:\s*)(\d+)",r"days_past_due BETWEEN 30 AND \2",sql)
+    sql=re.sub(r"LIMIT\s+\d+:\d+","LIMIT 500",sql,flags=re.I)
+    return sql
 
 
 @dataclass
@@ -96,7 +111,7 @@ def generate_sql(client, question: str, catalog: dict, glossary_path: Path, feed
             SYSTEM, prompt + "\n\nPrevious output was invalid or truncated JSON. "
             "Return complete valid JSON only, with compact SQL and short aliases.",
             SQL_SCHEMA)
-    sql = (result.get("sql") or "").strip().removeprefix("```sql").removeprefix("```").removesuffix("```").strip().rstrip(";").replace("delin:quent","delinquent").replace("delin:delinquent","delinquent")
+    sql = normalize_sql(result.get("sql") or "")
     clarification = (result.get("clarification_needed") or "").strip()
     if clarification:
         return GeneratedSQL("", [], clarification)
