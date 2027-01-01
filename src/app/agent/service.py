@@ -82,7 +82,7 @@ def catalog_answer(question: str, catalog: dict) -> dict | None:
     return None
 
 
-def ask(question: str, session_id: str = "") -> dict:
+def _ask_inner(question: str, session_id: str = "") -> dict:
     if question.strip().lower().strip("!.? ").split()[0] in {"hi","hello","hey","hellow"} or question.strip().lower().startswith(("good morning","good afternoon","good evening")):
         return {"status":"ok","answer":"Hello! Ask me about accounts, customers, or payments. Example: How many delinquent accounts?","rows":[],"generated_sql":"","validated_sql":"","tables_used":[],"clarification_needed":"","truncated":False}
     load_dotenv_file()
@@ -117,4 +117,13 @@ def ask(question: str, session_id: str = "") -> dict:
                "tables_used", "clarification_needed", "truncated")}
     if session_id and result.get("status") == "ok" and result.get("validated_sql"):
         _SESSIONS[session_id] = {"question": question, "sql": result["validated_sql"]}
+    return result
+
+
+def ask(question: str, session_id: str = "", user_id: str = "local-user") -> dict:
+    start=time.time(); result=_ask_inner(question,session_id)
+    try:
+        from app.audit import log_audit
+        load_dotenv_file(); log_audit(question,session_id,result,(time.time()-start)*1000,user_id)
+    except Exception: pass
     return result
